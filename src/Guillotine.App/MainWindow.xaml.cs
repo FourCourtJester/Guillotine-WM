@@ -213,18 +213,17 @@ public partial class MainWindow : FluentWindow
         if (!selected)
         {
             WindowDetails.Text = WindowList.Items.Count == 0 ? "No windows found." : "Pick a window to size and place it.";
-            BorderlessSwitch.IsChecked = false;
-            TopmostSwitch.IsChecked = false;
         }
     }
 
-    /// <summary>Shows the window's size and mirrors its live borderless and topmost state in the switches.</summary>
+    /// <summary>Shows the window's current size and state; the switches hold what Apply will do.</summary>
     private void ShowDetails(WindowInfo window)
     {
         var game = _store.Settings.FindGame(window.Title, window.ProcessName);
-        WindowDetails.Text = $"Client {window.Client}" + (game is not null ? $" · matches \"{game.Match}\" in settings" : "");
-        BorderlessSwitch.IsChecked = window.IsBorderless;
-        TopmostSwitch.IsChecked = window.IsTopmost;
+        WindowDetails.Text = $"Now: client {window.Client}"
+            + (window.IsBorderless ? ", borderless" : "")
+            + (window.IsTopmost ? ", always on top" : "")
+            + (game is not null ? $" · matches \"{game.Match}\" in settings" : "");
     }
 
     // ---- Size, zone, apply ----------------------------------------------------------------------
@@ -238,11 +237,13 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    /// <summary>Loads the size, zone and taskbar option. Borderless and topmost always show the window's real state.</summary>
+    /// <summary>Loads everything Apply uses: size, zone and the window options.</summary>
     private void ShowPlacement(Placement placement)
     {
         WidthBox.Value = placement.Size.Width;
         HeightBox.Value = placement.Size.Height;
+        BorderlessSwitch.IsChecked = placement.Borderless;
+        TopmostSwitch.IsChecked = placement.Topmost;
         WorkAreaSwitch.IsChecked = placement.UseWorkArea;
 
         foreach (var button in ZoneGrid.Children.OfType<RadioButton>())
@@ -304,42 +305,6 @@ public partial class MainWindow : FluentWindow
         {
             var restored = WindowController.Restore(window.Handle);
             ShowStatus(InfoBarSeverity.Informational, "Restored", $"Frame is back and always on top is off; window is {restored.Bounds}.");
-        });
-    }
-
-    // ---- Immediate switches -------------------------------------------------------------------
-
-    private void OnBorderlessClicked(object sender, RoutedEventArgs e)
-    {
-        bool borderless = BorderlessSwitch.IsChecked == true;
-        if (SelectedWindow() is not { } window)
-        {
-            BorderlessSwitch.IsChecked = !borderless;
-            return;
-        }
-
-        Run(() =>
-        {
-            var info = WindowController.SetBorderlessKeepingClient(window.Handle, borderless);
-            ShowStatus(InfoBarSeverity.Informational, borderless ? "Borderless" : "Frame restored",
-                $"Client area is {info.Client}.");
-        });
-    }
-
-    private void OnTopmostClicked(object sender, RoutedEventArgs e)
-    {
-        bool topmost = TopmostSwitch.IsChecked == true;
-        if (SelectedWindow() is not { } window)
-        {
-            TopmostSwitch.IsChecked = !topmost;
-            return;
-        }
-
-        Run(() =>
-        {
-            WindowController.SetTopmost(window.Handle, topmost);
-            ShowStatus(InfoBarSeverity.Informational, topmost ? "Always on top" : "No longer always on top",
-                $"{window.ProcessName}: \"{window.Title}\"");
         });
     }
 

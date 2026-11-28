@@ -15,6 +15,7 @@ The app has three fixed size buttons (2560 × 1440, 1920 × 1080, 1280 × 720). 
 
 - 0.2.0: tray icon, flyout panel that stays above everything, global hotkey with capture, immediate Borderless and Always on top switches, start with Windows, single instance.
 - 0.2.1–0.2.3: "No window selected" placeholder and disabled window options until one is picked, notifications at the top (30 seconds; errors stay until closed), dropdowns stay above the flyout.
+- 0.3.0: Borderless and Always on top are staged with the size and zone and take effect on Apply.
 
 ## From the original handoff
 

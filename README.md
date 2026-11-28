@@ -27,8 +27,8 @@ Guillotine lives in the notification area (system tray). **Left-click its icon**
 
 1. Start the game in windowed mode, then open the panel.
 2. Pick the game from the window list. A game listed in `settings.json` is picked automatically, along with its size and zone.
-3. **Borderless** and **Always on top** act immediately on the selected window. Turning borderless on or off keeps the game picture exactly where it is; only the title bar and borders come and go.
-4. Choose the client size and zone, then click **Apply**. The status bar confirms that the client area is exactly the size you asked for, or says what the game chose instead.
+3. Choose the client size, zone, **Borderless**, **Always on top** and **Clear of taskbar**. Nothing changes until you click **Apply**; the line under the window list shows the window's current size and state.
+4. Click **Apply**. The status bar confirms that the client area is exactly the size you asked for, or says what the game chose instead.
 5. **Restore** puts the title bar and borders back and turns off always on top.
 
 At the bottom of the panel:

@@ -139,10 +139,10 @@
 
                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
                     <TextBlock Style="{StaticResource SectionHeader}" Margin="0,0,0,6" Text="Window options" />
-                    <ui:ToggleSwitch x:Name="BorderlessSwitch" Content="Borderless" Click="OnBorderlessClicked"
-                                     ToolTip="Removes or restores the title bar and borders right away; the game picture stays put." />
-                    <ui:ToggleSwitch x:Name="TopmostSwitch" Margin="0,8,0,0" Content="Always on top" Click="OnTopmostClicked"
-                                     ToolTip="Takes effect right away." />
+                    <ui:ToggleSwitch x:Name="BorderlessSwitch" Content="Borderless"
+                                     ToolTip="Used by Apply: remove the title bar and borders, or put them back." />
+                    <ui:ToggleSwitch x:Name="TopmostSwitch" Margin="0,8,0,0" Content="Always on top"
+                                     ToolTip="Used by Apply: keep the window above other windows, or not." />
                     <ui:ToggleSwitch x:Name="WorkAreaSwitch" Margin="0,8,0,0" Content="Clear of taskbar"
                                      ToolTip="Used by Apply: compute zones from the space the taskbar leaves free." />
                 </StackPanel>

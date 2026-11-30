@@ -14,10 +14,10 @@ Each build makes `Guillotine.exe` (the app) and `guillotine-cli.exe` (the comman
 
 | Flavour | Size | Needs |
 |---|---|---|
-| **all-in-one** | ~65 MB app, ~34 MB CLI | Nothing; .NET is bundled inside |
-| **lean** | ~7 MB app, ~0.3 MB CLI | The [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). If it is missing, Windows offers a download link when you start the app. |
+| **standalone** | ~65 MB app, ~34 MB CLI | Nothing; .NET is bundled inside |
+| **needs-dotnet8** | ~7 MB app, ~0.3 MB CLI | The [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). If it is missing, Windows offers a download link when you start the app. |
 
-Get them from [Releases](../../releases), or from the `guillotine-win-x64-all-in-one` and `guillotine-win-x64-lean` artifacts on the latest [Build run](../../actions/workflows/build.yml).
+Get them from [Releases](../../releases), or from the `guillotine-<version>-win-x64-standalone` and `guillotine-<version>-win-x64-needs-dotnet8` artifacts on the latest [Build run](../../actions/workflows/build.yml). Both are the complete app; they differ only in whether .NET is inside.
 
 Keep `settings.json` next to the exe to set your defaults and games. If that folder is not writable (for example under Program Files), the app saves its settings to `%APPDATA%\Guillotine\settings.json` instead.
 

@@ -29,6 +29,13 @@ jobs:
       - name: Test
         run: dotnet test -c Release
 
+      - name: Read version
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version').Node.InnerText
+          if (-not $version) { throw 'no <Version> in Directory.Build.props' }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
       # Two flavours of each exe:
       #   all-in-one  bundles .NET, nothing to install (large)
       #   lean        needs the .NET 8 Desktop Runtime installed (small)
@@ -253,15 +260,16 @@ jobs:
             }
           }
 
+      # Download names say what each one needs: standalone has .NET inside, the other needs .NET 8.
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-win-x64-all-in-one
+          name: guillotine-${{ env.VERSION }}-win-x64-standalone
           path: publish/all-in-one/
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-win-x64-lean
+          name: guillotine-${{ env.VERSION }}-win-x64-needs-dotnet8
           path: publish/lean/
           if-no-files-found: error
 
@@ -277,14 +285,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: guillotine-win-x64-*
+          pattern: guillotine-*-win-x64-*
           path: artifacts
 
       - name: Zip
         run: |
           for dir in artifacts/*/; do
-            flavour=$(basename "$dir" | sed 's/^guillotine-win-x64-//')
-            (cd "$dir" && zip -r "$GITHUB_WORKSPACE/guillotine-${TAG}-win-x64-${flavour}.zip" .)
+            name=$(basename "$dir")
+            # The build names downloads after Directory.Build.props; it must match the release version.
+            case "$name" in
+              "guillotine-${TAG#v}-win-x64-"*) ;;
+              *) echo "::error::$name does not match release $TAG; update <Version> in Directory.Build.props"; exit 1 ;;
+            esac
+            (cd "$dir" && zip -r "$GITHUB_WORKSPACE/$name.zip" .)
           done
           ls -la *.zip
 
@@ -298,8 +311,8 @@ jobs:
           body: |
             Two downloads, each with `Guillotine.exe` (the app) and `guillotine-cli.exe` (the command line) for 64-bit Windows 10 or 11:
 
-            - **all-in-one**: .NET is bundled inside; nothing to install.
-            - **lean**: much smaller, but needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). Windows offers a download link if it is missing.
+            - **standalone**: .NET is bundled inside; nothing to install. Pick this if unsure.
+            - **needs-dotnet8**: the same app, much smaller, for PCs with the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) installed. Windows offers a download link if it is missing.
 
             Keep `settings.json` next to the exe. See the [README](https://github.com/${{ github.repository }}#readme) for usage.
 

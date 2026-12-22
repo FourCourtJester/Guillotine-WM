@@ -14,8 +14,4 @@
     <ApplicationIcon>..\..\assets\guillotine.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Include="..\..\settings.json" Link="settings.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

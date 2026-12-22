@@ -75,6 +75,9 @@ public sealed record GuillotineSettings
 
     public List<GameRule> Games { get; init; } = [];
 
+    /// <summary>How often each size was applied from the app, such as "2560x1440": 12. Orders the size list.</summary>
+    public Dictionary<string, int> UsedSizes { get; init; } = [];
+
     public PixelSize DesiredSize => new(DesiredWidth, DesiredHeight);
 
     /// <summary>The game rule that best matches the window (the first one on a tie), or null.</summary>
@@ -117,6 +120,19 @@ public sealed record GuillotineSettings
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    /// <summary>The settings.json in the repository, built into the program for when the user has none.</summary>
+    public static string BuiltInJson
+    {
+        get
+        {
+            using var stream = typeof(GuillotineSettings).Assembly.GetManifestResourceStream("settings.json")!;
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+    }
+
+    public static GuillotineSettings BuiltIn => FromJson(BuiltInJson);
+
     public static GuillotineSettings FromJson(string json)
     {
         var settings = JsonSerializer.Deserialize<GuillotineSettings>(json, JsonOptions)
@@ -137,6 +153,12 @@ public sealed record GuillotineSettings
             throw new InvalidDataException($"hotkey '{Hotkey}' is not valid; use something like Ctrl+Alt+G.");
         if (!Core.Zone.TryParse(DefaultZone, out _))
             throw new InvalidDataException($"defaultZone '{DefaultZone}' is not a known zone.");
+
+        foreach (var size in UsedSizes.Keys)
+        {
+            if (!PixelSize.TryParse(size, out _))
+                throw new InvalidDataException($"usedSizes has '{size}', which is not a size like 2560x1440.");
+        }
 
         foreach (var game in Games)
         {

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -33,6 +35,9 @@ public partial class MainWindow : FluentWindow
     // The window whose settings are shown, so a list refresh does not overwrite the user's edits.
     private IntPtr _placementWindow;
 
+    // Set while code changes the size, so the size list and the boxes do not keep updating each other.
+    private bool _settingSize;
+
     public MainWindow(SettingsStore store)
     {
         _store = store;
@@ -63,6 +68,9 @@ public partial class MainWindow : FluentWindow
             Status.IsOpen = false;
         };
 
+        WidthBox.ValueChanged += (_, _) => MarkSizeInList();
+        HeightBox.ValueChanged += (_, _) => MarkSizeInList();
+        ListSizes();
         ShowPlacement(_store.Settings.PlacementFor(null));
         StartupSwitch.IsChecked = StartupRegistration.IsEnabled;
         UpdateWindowControls();
@@ -124,7 +132,7 @@ public partial class MainWindow : FluentWindow
     {
         SystemThemeWatcher.Watch(this);
         if (_store.LoadError is not null)
-            ShowStatus(InfoBarSeverity.Error, "settings.json was not loaded", _store.LoadError);
+            ShowStatus(InfoBarSeverity.Error, "Using the built-in settings", $"settings.json could not be loaded. {_store.LoadError}");
     }
 
     // Pick up windows that opened while the flyout was hidden.
@@ -228,20 +236,58 @@ public partial class MainWindow : FluentWindow
 
     // ---- Size, zone, apply ----------------------------------------------------------------------
 
-    private void OnPresetClicked(object sender, RoutedEventArgs e)
+    private void OnSizeChosen(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string text } && PixelSize.TryParse(text, out var size))
-        {
-            WidthBox.Value = size.Width;
-            HeightBox.Value = size.Height;
-        }
+        if (!_settingSize && SizeChoices.SelectedItem is SizeOption option)
+            ShowSize(option.Size);
+    }
+
+    private void ShowSize(PixelSize size)
+    {
+        _settingSize = true;
+        WidthBox.Value = size.Width;
+        HeightBox.Value = size.Height;
+        _settingSize = false;
+        MarkSizeInList();
+    }
+
+    /// <summary>Fills the size list: the user's own sizes, most used first, then the other standard ones.</summary>
+    private void ListSizes()
+    {
+        var sizes = new ListCollectionView(SizeList.Build(_store.Settings.UsedSizes).ToList());
+        sizes.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SizeOption.Group)));
+
+        _settingSize = true;
+        SizeChoices.ItemsSource = sizes;
+        _settingSize = false;
+        MarkSizeInList();
+    }
+
+    /// <summary>Selects the size in the boxes in the size list, or nothing when it is not listed.</summary>
+    private void MarkSizeInList()
+    {
+        if (_settingSize)
+            return;
+        _settingSize = true;
+        SizeChoices.SelectedItem = SizeChoices.Items.OfType<SizeOption>()
+            .FirstOrDefault(o => o.Size.Width == WidthBox.Value && o.Size.Height == HeightBox.Value);
+        SizePlaceholder.Visibility = SizeChoices.SelectedItem is null ? Visibility.Visible : Visibility.Collapsed;
+        _settingSize = false;
+    }
+
+    /// <summary>Counts an applied size, which adds a new one to the list. Returns an error message, or null.</summary>
+    private string? RememberSize(PixelSize size)
+    {
+        var used = SizeList.Record(_store.Settings.UsedSizes, size);
+        var error = _store.Save("usedSizes", JsonSerializer.SerializeToNode(used));
+        ListSizes();
+        return error;
     }
 
     /// <summary>Loads everything Apply uses: size, zone and the window options.</summary>
     private void ShowPlacement(Placement placement)
     {
-        WidthBox.Value = placement.Size.Width;
-        HeightBox.Value = placement.Size.Height;
+        ShowSize(placement.Size);
         BorderlessSwitch.IsChecked = placement.Borderless;
         TopmostSwitch.IsChecked = placement.Topmost;
         WorkAreaSwitch.IsChecked = placement.UseWorkArea;
@@ -285,14 +331,15 @@ public partial class MainWindow : FluentWindow
             }
 
             var result = WindowController.Apply(window.Handle, placement);
+            var notSaved = RememberSize(placement.Size) is { } error ? $" The size was not added to your list. {error}" : "";
             if (result.IsExact)
                 ShowStatus(InfoBarSeverity.Success, "Applied",
                     $"Client area is exactly {result.Actual}." +
-                    (result.Forced ? " The game refused this size at first, so its size limit was bypassed." : ""));
+                    (result.Forced ? " The game refused this size at first, so its size limit was bypassed." : "") + notSaved);
             else if (result.Fallback is not null && result.Actual == result.Fallback)
-                ShowStatus(InfoBarSeverity.Warning, $"The game chose {result.Actual.Size}", result.Problem!);
+                ShowStatus(InfoBarSeverity.Warning, $"The game chose {result.Actual.Size}", result.Problem + notSaved);
             else
-                ShowStatus(InfoBarSeverity.Warning, "Client area does not match", result.Problem!);
+                ShowStatus(InfoBarSeverity.Warning, "Client area does not match", result.Problem + notSaved);
         });
     }
 

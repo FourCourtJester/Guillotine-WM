@@ -6,7 +6,7 @@ Borderless, exact-resolution window placement for ultrawide streaming.
 
 Guillotine moves a game window to a zone on your monitor, resizes it to an exact resolution, and removes the title bar and borders so the client area is the full size. The main use is streaming at true 1440p from a super-ultrawide monitor, where window borders would otherwise take pixels off the captured frame.
 
-> **Status:** 0.3.0. Placement, borderless and always-on-top work from the tray app and the command line. Auto-apply on launch and custom presets are not built yet (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+> **Status:** 0.4.0. Placement, borderless and always-on-top work from the tray app and the command line. Auto-apply on launch is not built yet (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 If it's useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/FourCourtJester) or [Ko-fi](https://ko-fi.com/fourcourtjester).
 
@@ -21,17 +21,18 @@ Each build makes `Guillotine.exe` (the app) and `guillotine-cli.exe` (the comman
 
 Get them from [Releases](../../releases), or from the `guillotine-<version>-win-x64-standalone` and `guillotine-<version>-win-x64-needs-dotnet8` artifacts on the latest [Build run](../../actions/workflows/build.yml). Both are the complete app; they differ only in whether .NET is inside.
 
-Keep `settings.json` next to the exe to set your defaults and games. If that folder is not writable (for example under Program Files), the app saves its settings to `%APPDATA%\Guillotine\settings.json` instead.
+Your defaults and games are in `%APPDATA%\Guillotine\settings.json` (see [Settings](#settings)). To upgrade from a version before 0.4.0, extract over the old folder, or copy its `settings.json` next to the new exe, and run the app once to import it.
 
 ## Using the app
 
-Guillotine lives in the notification area (system tray). **Left-click its icon**, or press **Ctrl+Alt+G**, to open a small panel above the tray; it stays above every other window, including always-on-top games, and hides again when you click elsewhere or press Esc. Right-click the icon for Open and Exit.
+Guillotine lives in the notification area (system tray). **Left-click its icon**, or press **Ctrl+Alt+G**, to open a small panel above the tray; it stays above every other window, including always-on-top games, and hides again when you click elsewhere or press Esc. Right-click the icon for Open, View on GitHub and Exit.
 
 1. Start the game in windowed mode, then open the panel.
 2. Pick the game from the window list. A game listed in `settings.json` is picked automatically, along with its size and zone.
-3. Choose the client size, zone, **Borderless**, **Always on top** and **Clear of taskbar**. Nothing changes until you click **Apply**; the line under the window list shows the window's current size and state.
+3. Choose a client size from the list or type one, then the zone, **Borderless**, **Always on top** and **Clear of taskbar**. Nothing changes until you click **Apply**; the line under the window list shows the window's current size and state.
 4. Click **Apply**. The status bar confirms that the client area is exactly the size you asked for, or says what the game chose instead.
-5. **Restore** puts the title bar and borders back and turns off always on top.
+5. A size you apply is added to the list under **Your sizes**, with the ones you use most at the top. The usual sizes, from 1280 × 720 to 5120 × 1440, are below it.
+6. **Restore** puts the title bar and borders back and turns off always on top.
 
 At the bottom of the panel:
 
@@ -90,7 +91,9 @@ guillotine-cli startup on|off|status                           # start the app i
 
 ## Settings
 
-`settings.json` holds only preferences. It never holds zone coordinates.
+Your settings are in `%APPDATA%\Guillotine\settings.json`, so a new version never overwrites them. The app creates the file when it first saves something; you can also create it yourself. The first time it runs, the app imports a `settings.json` next to the exe, where versions before 0.4.0 kept it. After that it ignores that file. Restart the app after editing its settings.
+
+The file holds only preferences, never zone coordinates. Without it, these apply:
 
 ```json
 {
@@ -107,6 +110,8 @@ guillotine-cli startup on|off|status                           # start the app i
 ```
 
 Each entry in `games` matches by `title` (part of the window title) or `process` (process name without `.exe`) and can override `desiredWidth`, `desiredHeight`, `zone`, `borderless` and `topmost`.
+
+`usedSizes` counts how often you applied each size, for example `"usedSizes": { "2560x1440": 12 }`. To take a size out of the list, delete its entry.
 
 ## Project layout
 

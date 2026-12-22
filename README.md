@@ -12,14 +12,16 @@ If it's useful to you, you can support it through [GitHub Sponsors](https://gith
 
 ## Download
 
-Each build makes `Guillotine.exe` (the app) and `guillotine-cli.exe` (the command line) for 64-bit Windows 10 or 11, in two flavours:
+Get Guillotine from [Releases](../../releases). There are two downloads of the same app, for 64-bit Windows 10 or 11:
 
-| Flavour | Size | Needs |
+| Download | Pick it if | Zip size |
 |---|---|---|
-| **standalone** | ~65 MB app, ~34 MB CLI | Nothing; .NET is bundled inside |
-| **needs-dotnet8** | ~7 MB app, ~0.3 MB CLI | The [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). If it is missing, Windows offers a download link when you start the app. |
+| **complete** | You are not sure, or do not have .NET 8. Nothing else to install. | ~93 MB |
+| **lean** | You already have the .NET 8 Desktop Runtime. | ~3 MB |
 
-Get them from [Releases](../../releases), or from the `guillotine-<version>-win-x64-standalone` and `guillotine-<version>-win-x64-needs-dotnet8` artifacts on the latest [Build run](../../actions/workflows/build.yml). Both are the complete app; they differ only in whether .NET is inside.
+Guillotine runs on Microsoft's .NET 8. The **complete** download has it inside, which is why it is bigger. The **lean** download uses the copy on your PC, and does not include or install one. If .NET 8 is missing, Windows says so when you start the app and shows a link to it. You can then switch to **complete**, or install the .NET 8 Desktop Runtime (x64) once, from [Microsoft's download page](https://dotnet.microsoft.com/download/dotnet/8.0) or with `winget install Microsoft.DotNet.DesktopRuntime.8`.
+
+Each zip has `Guillotine.exe` (the app), `guillotine-cli.exe` (the command line) and this README. Test builds are under Artifacts on each [Build run](../../actions/workflows/build.yml), with the same names.
 
 Your defaults and games are in `%APPDATA%\Guillotine\settings.json` (see [Settings](#settings)). To upgrade from a version before 0.4.0, extract over the old folder, or copy its `settings.json` next to the new exe, and run the app once to import it.
 
@@ -130,13 +132,13 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). `do
 To make the single-file exes yourself (use `src/Guillotine.Cli` for the CLI):
 
 ```
-# all-in-one
-dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/all-in-one
+# complete
+dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/complete
 # lean
 dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained false -o publish/lean
 ```
 
-To publish a release, run the **Build** workflow from the Actions tab with a version such as `0.1.0` (or push a tag such as `v0.1.0`). It creates the tag and a GitHub release with one zip per flavour. Update `<Version>` in `Directory.Build.props` first so the exes report the same version.
+To publish a release, run the **Build** workflow from the Actions tab with a version such as `0.1.0` (or push a tag such as `v0.1.0`). It creates the tag and a GitHub release with both zips. Update `<Version>` in `Directory.Build.props` first so the exes report the same version.
 
 The icon is drawn by `assets/make_icon.py` (needs Pillow). Run `python3 assets/make_icon.py` to regenerate `assets/guillotine.ico` after changing it.
 

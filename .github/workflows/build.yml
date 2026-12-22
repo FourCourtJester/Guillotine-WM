@@ -37,14 +37,14 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
 
       # Two flavours of each exe:
-      #   all-in-one  bundles .NET, nothing to install (large)
-      #   lean        needs the .NET 8 Desktop Runtime installed (small)
+      #   complete  bundles .NET, nothing to install (large)
+      #   lean      needs the .NET 8 Desktop Runtime installed (small)
       - name: Publish
         shell: pwsh
         run: |
           $flavours = @{
-            'all-in-one' = @('--self-contained', 'true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true')
-            'lean'       = @('--self-contained', 'false')
+            'complete' = @('--self-contained', 'true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true')
+            'lean'     = @('--self-contained', 'false')
           }
           foreach ($flavour in $flavours.Keys) {
             foreach ($project in 'src/Guillotine.App', 'src/Guillotine.Cli') {
@@ -93,7 +93,7 @@ jobs:
                          "[System.Windows.Forms.Application]::Run(`$f)"
           $decoyForm = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', $decoyScript
           try {
-            foreach ($flavour in 'all-in-one', 'lean') {
+            foreach ($flavour in 'complete', 'lean') {
               Write-Host "--- $flavour"
               $cli = "./publish/$flavour/guillotine-cli.exe"
               function Invoke-Cli { & $cli @args; if ($LASTEXITCODE -ne 0) { throw "$cli $args exited with $LASTEXITCODE" } }
@@ -213,7 +213,7 @@ jobs:
             $graphics.Dispose(); $bitmap.Dispose()
           }
 
-          foreach ($flavour in 'all-in-one', 'lean') {
+          foreach ($flavour in 'complete', 'lean') {
             Write-Host "--- $flavour"
             # Settings from before 0.4.0, next to the exe; the app must import them.
             Remove-Item $userSettings -ErrorAction SilentlyContinue
@@ -321,16 +321,15 @@ jobs:
           path: screenshots/
           if-no-files-found: ignore
 
-      # Download names say what each one needs: standalone has .NET inside, the other needs .NET 8.
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-${{ env.VERSION }}-win-x64-standalone
-          path: publish/all-in-one/
+          name: guillotine-${{ env.VERSION }}-win-x64-complete
+          path: publish/complete/
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-${{ env.VERSION }}-win-x64-needs-dotnet8
+          name: guillotine-${{ env.VERSION }}-win-x64-lean
           path: publish/lean/
           if-no-files-found: error
 
@@ -372,8 +371,8 @@ jobs:
           body: |
             Two downloads, each with `Guillotine.exe` (the app) and `guillotine-cli.exe` (the command line) for 64-bit Windows 10 or 11:
 
-            - **standalone**: .NET is bundled inside; nothing to install. Pick this if unsure.
-            - **needs-dotnet8**: the same app, much smaller, for PCs with the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) installed. Windows offers a download link if it is missing.
+            - **complete**: works on any PC, nothing else to install. Pick this if unsure.
+            - **lean**: the same app, much smaller, for PCs that already have .NET 8. It does not include or install .NET 8; if it is missing, Windows shows a link to get the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64).
 
             Your settings are kept in `%APPDATA%\Guillotine\settings.json`. See the [README](https://github.com/${{ github.repository }}#readme) for usage.
 

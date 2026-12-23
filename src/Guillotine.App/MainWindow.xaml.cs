@@ -60,8 +60,8 @@ public partial class MainWindow : FluentWindow
         _keepOnTop = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _keepOnTop.Tick += (_, _) => RaiseToTop();
 
-        // Notifications close themselves; errors stay until dismissed.
-        _statusTimeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        // Notifications close themselves (see ShowStatus); errors stay until dismissed.
+        _statusTimeout = new DispatcherTimer();
         _statusTimeout.Tick += (_, _) =>
         {
             _statusTimeout.Stop();
@@ -615,6 +615,10 @@ public partial class MainWindow : FluentWindow
 
         _statusTimeout.Stop();
         if (severity != InfoBarSeverity.Error)
+        {
+            // Warnings explain a problem, so they get longer to be read.
+            _statusTimeout.Interval = TimeSpan.FromSeconds(severity == InfoBarSeverity.Warning ? 30 : 15);
             _statusTimeout.Start();
+        }
     }
 }

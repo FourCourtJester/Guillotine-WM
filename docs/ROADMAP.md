@@ -7,7 +7,7 @@ Ideas and requests for later, roughly in priority order.
 - 0.2.0: tray icon, flyout panel that stays above everything, global hotkey with capture, immediate Borderless and Always on top switches, start with Windows, single instance.
 - 0.2.1–0.2.3: "No window selected" placeholder and disabled window options until one is picked, notifications at the top (30 seconds; errors stay until closed), dropdowns stay above the flyout.
 - 0.3.0: Borderless and Always on top are staged with the size and zone and take effect on Apply.
-- 0.4.0: size list with standard sizes and the ones you have applied, most used first; badges for the current and most used sizes; a more compact panel; settings kept in `%APPDATA%\Guillotine`; View on GitHub in the tray menu.
+- 0.4.0: size list with standard sizes and the ones you have applied, most used first; badges for the current and most used sizes; a more compact panel; success messages close after 15 seconds; settings kept in `%APPDATA%\Guillotine`; View on GitHub in the tray menu.
 
 ## From the original handoff
 

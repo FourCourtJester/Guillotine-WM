@@ -34,7 +34,8 @@ internal static class Program
           --work-area         Compute zones from the work area (excludes the taskbar)
           --hold SECONDS      apply: keep watching and put the window back if the game changes it
           --monitor WxH[@X,Y] zones only: use these bounds instead of real monitors (works on any OS)
-          --settings PATH     Settings file (default: ./settings.json, then next to the exe)
+          --settings PATH     Settings file (default: ./settings.json, then the app's own in
+                              %APPDATA%\Guillotine, then next to the exe)
         """;
 
     private static int Main(string[] args)
@@ -367,12 +368,12 @@ internal static class Program
         if (explicitPath is not null)
             return GuillotineSettings.Load(explicitPath);
 
-        foreach (var candidate in new[] { "settings.json", Path.Combine(AppContext.BaseDirectory, "settings.json") })
+        foreach (var candidate in new[] { "settings.json", SettingsStore.DefaultUserPath, SettingsStore.DefaultLegacyPath })
         {
             if (File.Exists(candidate))
                 return GuillotineSettings.Load(candidate);
         }
-        return new GuillotineSettings();
+        return GuillotineSettings.BuiltIn;
     }
 
     private static void PrintMonitors(IReadOnlyList<MonitorInfo> monitors)

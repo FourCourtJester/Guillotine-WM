@@ -37,14 +37,14 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
 
       # Two flavours of each exe:
-      #   all-in-one  bundles .NET, nothing to install (large)
-      #   lean        needs the .NET 8 Desktop Runtime installed (small)
+      #   complete  bundles .NET, nothing to install (large)
+      #   lean      needs the .NET 8 Desktop Runtime installed (small)
       - name: Publish
         shell: pwsh
         run: |
           $flavours = @{
-            'all-in-one' = @('--self-contained', 'true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true')
-            'lean'       = @('--self-contained', 'false')
+            'complete' = @('--self-contained', 'true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true')
+            'lean'     = @('--self-contained', 'false')
           }
           foreach ($flavour in $flavours.Keys) {
             foreach ($project in 'src/Guillotine.App', 'src/Guillotine.Cli') {
@@ -93,7 +93,7 @@ jobs:
                          "[System.Windows.Forms.Application]::Run(`$f)"
           $decoyForm = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', $decoyScript
           try {
-            foreach ($flavour in 'all-in-one', 'lean') {
+            foreach ($flavour in 'complete', 'lean') {
               Write-Host "--- $flavour"
               $cli = "./publish/$flavour/guillotine-cli.exe"
               function Invoke-Cli { & $cli @args; if ($LASTEXITCODE -ne 0) { throw "$cli $args exited with $LASTEXITCODE" } }
@@ -197,8 +197,30 @@ jobs:
           $crashLog = Join-Path $env:LOCALAPPDATA 'Guillotine\crash.log'
           Remove-Item $crashLog -ErrorAction SilentlyContinue
 
-          foreach ($flavour in 'all-in-one', 'lean') {
+          # A stand-in for the game in the built-in settings, so the app selects it by itself.
+          $game = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', ("Add-Type -AssemblyName System.Windows.Forms; " +
+            "`$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Heroes of the Storm'; `$f.Width = 500; `$f.Height = 400; " +
+            "[System.Windows.Forms.Application]::Run(`$f)")
+          $userSettings = Join-Path $env:APPDATA 'Guillotine\settings.json'
+          New-Item -ItemType Directory screenshots -Force | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          function Save-Screenshot($name) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+            $bitmap.Save((Join-Path $PWD "screenshots/$name.png"))
+            $graphics.Dispose(); $bitmap.Dispose()
+          }
+
+          foreach ($flavour in 'complete', 'lean') {
             Write-Host "--- $flavour"
+            # Settings from before 0.4.0, next to the exe; the app must import them.
+            Remove-Item $userSettings -ErrorAction SilentlyContinue
+            $oldSettings = "./publish/$flavour/settings.json"
+            if (Test-Path $oldSettings) { throw 'the download contains settings.json, which would overwrite the one of a user upgrading in place' }
+            '{ "desiredWidth": 800, "desiredHeight": 600, "games": [ { "match": "Heroes of the Storm" } ], "usedSizes": { "640x480": 1, "2494x1403": 3 } }' |
+              Set-Content $oldSettings
             $app = Start-Process "./publish/$flavour/Guillotine.exe" -PassThru
             try {
               Start-Sleep -Seconds 6
@@ -238,6 +260,55 @@ jobs:
               if ($top -eq 'Guillotine') { throw 'the flyout covers its own dropdown' }
               $expand.Collapse(); Start-Sleep -Milliseconds 300
 
+              # The size list: the user's sizes by use, then the standard ones; Apply adds a new size.
+              function Find-Control($property, $value) {
+                $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                  (New-Object System.Windows.Automation.PropertyCondition($property, $value)))
+                if ($null -eq $found) { throw "could not find $value in the flyout" }
+                $found
+              }
+              function Get-Sizes($screenshot) {
+                $list = Find-Control $ae::AutomationIdProperty 'SizeChoices'
+                $open = $list.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $open.Expand(); Start-Sleep -Milliseconds 800
+                $items = $list.FindAll([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition(
+                  $ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+                Save-Screenshot "$flavour-$screenshot"
+                $open.Collapse(); Start-Sleep -Milliseconds 300
+                $items | ForEach-Object { $_.Current.Name -replace '[^0-9]+', 'x' }
+              }
+              Save-Screenshot "$flavour-flyout"
+              $sizes = Get-Sizes 'sizes-before'; Write-Host "sizes: $($sizes -join ', ')"
+              if ($sizes.Count -ne 12 -or $sizes[0] -ne '2494x1403' -or $sizes[1] -ne '640x480') { throw 'the size list is wrong' }
+
+              # Badges for quick sizes; Custom swaps them for the width and height boxes, and back.
+              function Test-Shown($property, $value) {
+                $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                  (New-Object System.Windows.Automation.PropertyCondition($property, $value)))
+                $null -ne $found -and -not $found.Current.IsOffscreen
+              }
+              function Invoke-Button($name) {
+                (Find-Control $ae::NameProperty $name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 500
+              }
+              $mostUsed = "2494 $([char]0xD7) 1403"
+              if (-not (Test-Shown $ae::NameProperty $mostUsed)) { throw 'the most used size has no badge' }
+              if (Test-Shown $ae::AutomationIdProperty 'WidthBox') { throw 'the width box shows before Custom is clicked' }
+              Invoke-Button 'Custom'
+              Save-Screenshot "$flavour-custom"
+              if (-not (Test-Shown $ae::AutomationIdProperty 'WidthBox')) { throw 'Custom did not show the width box' }
+              Invoke-Button 'Back to the quick sizes'
+              if (Test-Shown $ae::AutomationIdProperty 'WidthBox') { throw 'the width box is still shown' }
+
+              (Find-Control $ae::NameProperty 'Apply').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+              Start-Sleep -Seconds 2
+              $sizes = Get-Sizes 'sizes-after'; Write-Host "sizes after Apply: $($sizes -join ', ')"
+              if ($sizes.Count -ne 13 -or $sizes -notcontains '800x600') { throw 'Apply did not add its size to the list' }
+              Get-Content $userSettings
+              $saved = Get-Content $userSettings -Raw | ConvertFrom-Json
+              if ($saved.usedSizes.'800x600' -ne 1 -or $saved.usedSizes.'2494x1403' -ne 3) { throw 'the applied size was not saved' }
+              if ($saved.games.Count -ne 1 -or $saved.desiredWidth -ne 800) { throw 'saving lost the imported settings' }
+
               $second = Start-Process "./publish/$flavour/Guillotine.exe" -PassThru
               if (-not $second.WaitForExit(10000)) { $second.Kill(); throw 'a second launch kept running instead of handing over' }
               if ($app.HasExited) { throw 'the first instance exited' }
@@ -257,19 +328,27 @@ jobs:
             finally {
               Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
               Start-Sleep -Seconds 1
+              Remove-Item $oldSettings -ErrorAction SilentlyContinue
             }
           }
+          Stop-Process -Id $game.Id -ErrorAction SilentlyContinue
 
-      # Download names say what each one needs: standalone has .NET inside, the other needs .NET 8.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-${{ env.VERSION }}-win-x64-standalone
-          path: publish/all-in-one/
+          name: guillotine-${{ env.VERSION }}-win-x64-complete
+          path: publish/complete/
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
         with:
-          name: guillotine-${{ env.VERSION }}-win-x64-needs-dotnet8
+          name: guillotine-${{ env.VERSION }}-win-x64-lean
           path: publish/lean/
           if-no-files-found: error
 
@@ -311,9 +390,9 @@ jobs:
           body: |
             Two downloads, each with `Guillotine.exe` (the app) and `guillotine-cli.exe` (the command line) for 64-bit Windows 10 or 11:
 
-            - **standalone**: .NET is bundled inside; nothing to install. Pick this if unsure.
-            - **needs-dotnet8**: the same app, much smaller, for PCs with the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) installed. Windows offers a download link if it is missing.
+            - **complete**: works on any PC, nothing else to install. Pick this if unsure.
+            - **lean**: the same app, much smaller, for PCs that already have .NET 8. It does not include or install .NET 8; if it is missing, Windows shows a link to get the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64).
 
-            Keep `settings.json` next to the exe. See the [README](https://github.com/${{ github.repository }}#readme) for usage.
+            Your settings are kept in `%APPDATA%\Guillotine\settings.json`. See the [README](https://github.com/${{ github.repository }}#readme) for usage.
 
-            **Upgrading:** exit Guillotine from its tray icon first, then run the new `Guillotine.exe` once so Start with Windows points at it (as administrator if you turned it on as administrator). Extracting over an old folder replaces `settings.json` with the defaults, so keep your copy if you changed it.
+            **Upgrading:** exit Guillotine from its tray icon first, then run the new `Guillotine.exe` once so Start with Windows points at it (as administrator if you turned it on as administrator). From a version before 0.4.0, extract over the old folder (or copy its `settings.json` next to the new exe) before that first run, and your settings are imported.

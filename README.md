@@ -6,32 +6,35 @@ Borderless, exact-resolution window placement for ultrawide streaming.
 
 Guillotine moves a game window to a zone on your monitor, resizes it to an exact resolution, and removes the title bar and borders so the client area is the full size. The main use is streaming at true 1440p from a super-ultrawide monitor, where window borders would otherwise take pixels off the captured frame.
 
-> **Status:** 0.3.0. Placement, borderless and always-on-top work from the tray app and the command line. Auto-apply on launch and custom presets are not built yet (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+> **Status:** 0.4.0. Placement, borderless and always-on-top work from the tray app and the command line. Auto-apply on launch is not built yet (see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 If it's useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/FourCourtJester) or [Ko-fi](https://ko-fi.com/fourcourtjester).
 
 ## Download
 
-Each build makes `Guillotine.exe` (the app) and `guillotine-cli.exe` (the command line) for 64-bit Windows 10 or 11, in two flavours:
+Get Guillotine from [Releases](../../releases). There are two downloads of the same app, for 64-bit Windows 10 or 11:
 
-| Flavour | Size | Needs |
+| Download | Pick it if | Zip size |
 |---|---|---|
-| **standalone** | ~65 MB app, ~34 MB CLI | Nothing; .NET is bundled inside |
-| **needs-dotnet8** | ~7 MB app, ~0.3 MB CLI | The [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64). If it is missing, Windows offers a download link when you start the app. |
+| **complete** | You are not sure, or do not have .NET 8. Nothing else to install. | ~93 MB |
+| **lean** | You already have the .NET 8 Desktop Runtime. | ~3 MB |
 
-Get them from [Releases](../../releases), or from the `guillotine-<version>-win-x64-standalone` and `guillotine-<version>-win-x64-needs-dotnet8` artifacts on the latest [Build run](../../actions/workflows/build.yml). Both are the complete app; they differ only in whether .NET is inside.
+Guillotine runs on Microsoft's .NET 8. The **complete** download has it inside, which is why it is bigger. The **lean** download uses the copy on your PC, and does not include or install one. If .NET 8 is missing, Windows says so when you start the app and shows a link to it. You can then switch to **complete**, or install the .NET 8 Desktop Runtime (x64) once, from [Microsoft's download page](https://dotnet.microsoft.com/download/dotnet/8.0) or with `winget install Microsoft.DotNet.DesktopRuntime.8`.
 
-Keep `settings.json` next to the exe to set your defaults and games. If that folder is not writable (for example under Program Files), the app saves its settings to `%APPDATA%\Guillotine\settings.json` instead.
+Each zip has `Guillotine.exe` (the app), `guillotine-cli.exe` (the command line) and this README. Test builds are under Artifacts on each [Build run](../../actions/workflows/build.yml), with the same names.
+
+Your defaults and games are in `%APPDATA%\Guillotine\settings.json` (see [Settings](#settings)). To upgrade from a version before 0.4.0, extract over the old folder, or copy its `settings.json` next to the new exe, and run the app once to import it.
 
 ## Using the app
 
-Guillotine lives in the notification area (system tray). **Left-click its icon**, or press **Ctrl+Alt+G**, to open a small panel above the tray; it stays above every other window, including always-on-top games, and hides again when you click elsewhere or press Esc. Right-click the icon for Open and Exit.
+Guillotine lives in the notification area (system tray). **Left-click its icon**, or press **Ctrl+Alt+G**, to open a small panel above the tray; it stays above every other window, including always-on-top games, and hides again when you click elsewhere or press Esc. Right-click the icon for Open, View on GitHub and Exit.
 
 1. Start the game in windowed mode, then open the panel.
 2. Pick the game from the window list. A game listed in `settings.json` is picked automatically, along with its size and zone.
-3. Choose the client size, zone, **Borderless**, **Always on top** and **Clear of taskbar**. Nothing changes until you click **Apply**; the line under the window list shows the window's current size and state.
+3. Choose a client size: click a badge for the window's current size (**Now**) or one of the sizes you use most, pick any other from the list, or click **Custom** to type one. Then set the zone, **Borderless**, **Always on top** and **Clear of taskbar**. Nothing changes until you click **Apply**; the text to the right of the **Window** heading shows the window's current size and state.
 4. Click **Apply**. The status bar confirms that the client area is exactly the size you asked for, or says what the game chose instead.
-5. **Restore** puts the title bar and borders back and turns off always on top.
+5. A size you apply is added to the list under **Your sizes**, with the ones you use most at the top, and the top few also get a badge. The usual sizes, from 1280 × 720 to 5120 × 1440, are below it.
+6. **Restore** puts the title bar and borders back and turns off always on top.
 
 At the bottom of the panel:
 
@@ -90,7 +93,9 @@ guillotine-cli startup on|off|status                           # start the app i
 
 ## Settings
 
-`settings.json` holds only preferences. It never holds zone coordinates.
+Your settings are in `%APPDATA%\Guillotine\settings.json`, so a new version never overwrites them. The app creates the file when it first saves something; you can also create it yourself. The first time it runs, the app imports a `settings.json` next to the exe, where versions before 0.4.0 kept it. After that it ignores that file. Restart the app after editing its settings.
+
+The file holds only preferences, never zone coordinates. Without it, these apply:
 
 ```json
 {
@@ -107,6 +112,8 @@ guillotine-cli startup on|off|status                           # start the app i
 ```
 
 Each entry in `games` matches by `title` (part of the window title) or `process` (process name without `.exe`) and can override `desiredWidth`, `desiredHeight`, `zone`, `borderless` and `topmost`.
+
+`usedSizes` counts how often you applied each size, for example `"usedSizes": { "2560x1440": 12 }`. To take a size out of the list, delete its entry.
 
 ## Project layout
 
@@ -125,13 +132,13 @@ Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). `do
 To make the single-file exes yourself (use `src/Guillotine.Cli` for the CLI):
 
 ```
-# all-in-one
-dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/all-in-one
+# complete
+dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/complete
 # lean
 dotnet publish src/Guillotine.App -c Release -r win-x64 -p:PublishSingleFile=true --self-contained false -o publish/lean
 ```
 
-To publish a release, run the **Build** workflow from the Actions tab with a version such as `0.1.0` (or push a tag such as `v0.1.0`). It creates the tag and a GitHub release with one zip per flavour. Update `<Version>` in `Directory.Build.props` first so the exes report the same version.
+To publish a release, run the **Build** workflow from the Actions tab with a version such as `0.1.0` (or push a tag such as `v0.1.0`). It creates the tag and a GitHub release with both zips. Update `<Version>` in `Directory.Build.props` first so the exes report the same version.
 
 The icon is drawn by `assets/make_icon.py` (needs Pillow). Run `python3 assets/make_icon.py` to regenerate `assets/guillotine.ico` after changing it.
 

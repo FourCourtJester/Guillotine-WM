@@ -37,8 +37,4 @@
     <Resource Include="..\..\assets\guillotine.ico" Link="guillotine.ico" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="..\..\settings.json" Link="settings.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

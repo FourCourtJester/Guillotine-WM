@@ -42,6 +42,14 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="FontSize" Value="14" />
         </Style>
+        <Style x:Key="SizeBadge" TargetType="RadioButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="GroupName" Value="Size" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
     </ui:FluentWindow.Resources>
 
     <StackPanel Margin="16,12,16,16">
@@ -67,7 +75,16 @@
         <ui:InfoBar x:Name="Status" Margin="0,10,0,0" IsClosable="True" IsOpen="False" />
 
         <!-- Target window -->
-        <TextBlock Style="{StaticResource SectionHeader}" Text="Window" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Style="{StaticResource SectionHeader}" Text="Window" />
+            <TextBlock x:Name="WindowDetails" Grid.Column="1" Style="{StaticResource Hint}" Margin="12,12,0,6"
+                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </Grid>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -90,7 +107,6 @@
             <ui:Button Grid.Column="1" Margin="6,0,0,0" Padding="8" ToolTip="Refresh the window list"
                        Icon="{ui:SymbolIcon ArrowSync20}" Click="OnRefreshClicked" />
         </Grid>
-        <TextBlock x:Name="WindowDetails" Style="{StaticResource Hint}" Margin="2,4,0,0" />
 
         <!-- Everything below acts on the selected window and is disabled until one is picked. -->
         <StackPanel x:Name="WindowControls">
@@ -98,47 +114,80 @@
             <!-- Size -->
             <TextBlock Style="{StaticResource SectionHeader}" Text="Client size" />
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <ui:NumberBox x:Name="WidthBox" Grid.Column="0" Minimum="1" Maximum="32768" MaxDecimalPlaces="0"
-                              SmallChange="1" LargeChange="10" PlaceholderText="Width" SpinButtonPlacementMode="Hidden" />
-                <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Text="×" />
-                <ui:NumberBox x:Name="HeightBox" Grid.Column="2" Minimum="1" Maximum="32768" MaxDecimalPlaces="0"
-                              SmallChange="1" LargeChange="10" PlaceholderText="Height" SpinButtonPlacementMode="Hidden" />
+                <ComboBox x:Name="SizeChoices" AutomationProperties.Name="Sizes" MaxDropDownHeight="360"
+                          SelectionChanged="OnSizeChosen">
+                    <ComboBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="12,8,0,4" FontSize="12" FontWeight="SemiBold" Text="{Binding Name}"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ComboBox.GroupStyle>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Label, Mode=OneWay}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock x:Name="SizePlaceholder" Margin="13,0,36,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Visibility="Collapsed"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
             </Grid>
-            <UniformGrid Margin="0,6,0,0" Rows="1">
-                <ui:Button Margin="0,0,4,0" HorizontalAlignment="Stretch" Content="2560×1440" Tag="2560x1440" Click="OnPresetClicked" />
-                <ui:Button Margin="2,0,2,0" HorizontalAlignment="Stretch" Content="1920×1080" Tag="1920x1080" Click="OnPresetClicked" />
-                <ui:Button Margin="4,0,0,0" HorizontalAlignment="Stretch" Content="1280×720" Tag="1280x720" Click="OnPresetClicked" />
-            </UniformGrid>
+
+            <!-- One row, two faces: the quick sizes, or the width and height boxes after Custom.
+                 The unused one is Hidden, not Collapsed, so the panel keeps its height. -->
+            <Grid Margin="0,6,0,0">
+                <Grid x:Name="BadgeRow" SizeChanged="OnBadgeRowSizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="SizeBadges" Grid.Column="0" Orientation="Horizontal" />
+                    <ui:Button x:Name="CustomButton" Grid.Column="1" Padding="8,4" MinHeight="28" FontSize="12" VerticalAlignment="Center"
+                               Content="Custom" ToolTip="Type a width and height" Click="OnCustomClicked" />
+                </Grid>
+                <Grid x:Name="CustomRow" Visibility="Hidden">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:NumberBox x:Name="WidthBox" Grid.Column="0" Minimum="1" Maximum="32768" MaxDecimalPlaces="0"
+                                  SmallChange="1" LargeChange="10" PlaceholderText="Width" SpinButtonPlacementMode="Hidden" />
+                    <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" Text="×" />
+                    <ui:NumberBox x:Name="HeightBox" Grid.Column="2" Minimum="1" Maximum="32768" MaxDecimalPlaces="0"
+                                  SmallChange="1" LargeChange="10" PlaceholderText="Height" SpinButtonPlacementMode="Hidden" />
+                    <ui:Button Grid.Column="3" Margin="6,0,0,0" Padding="8" ToolTip="Back to the quick sizes"
+                               AutomationProperties.Name="Back to the quick sizes"
+                               Icon="{ui:SymbolIcon ArrowUndo20}" Click="OnCustomClosed" />
+                </Grid>
+            </Grid>
 
             <!-- Zone and switches side by side -->
-            <Grid Margin="0,12,0,0">
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Zone and options" />
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,0,0,6" Text="Zone" />
-                    <UniformGrid x:Name="ZoneGrid" Rows="3" Columns="3">
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="top-left" Content="↖" ToolTip="Top left" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="top" Content="↑" ToolTip="Top" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="top-right" Content="↗" ToolTip="Top right" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="left" Content="←" ToolTip="Left" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="center" Content="●" ToolTip="Center" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="right" Content="→" ToolTip="Right" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom-left" Content="↙" ToolTip="Bottom left" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom" Content="↓" ToolTip="Bottom" />
-                        <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom-right" Content="↘" ToolTip="Bottom right" />
-                    </UniformGrid>
-                </StackPanel>
+                <UniformGrid x:Name="ZoneGrid" Grid.Column="0" Rows="3" Columns="3">
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="top-left" Content="↖" ToolTip="Top left" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="top" Content="↑" ToolTip="Top" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="top-right" Content="↗" ToolTip="Top right" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="left" Content="←" ToolTip="Left" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="center" Content="●" ToolTip="Center" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="right" Content="→" ToolTip="Right" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom-left" Content="↙" ToolTip="Bottom left" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom" Content="↓" ToolTip="Bottom" />
+                    <RadioButton Style="{StaticResource ZoneButton}" Tag="bottom-right" Content="↘" ToolTip="Bottom right" />
+                </UniformGrid>
 
-                <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,0,0,6" Text="Window options" />
+                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
                     <ui:ToggleSwitch x:Name="BorderlessSwitch" Content="Borderless"
                                      ToolTip="Used by Apply: remove the title bar and borders, or put them back." />
                     <ui:ToggleSwitch x:Name="TopmostSwitch" Margin="0,8,0,0" Content="Always on top"
@@ -164,8 +213,8 @@
         </StackPanel>
 
         <!-- App settings -->
-        <Separator Margin="0,16,0,4" />
-        <Grid Margin="0,8,0,0">
+        <Border Height="1" Margin="0,14,0,0" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Grid Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />

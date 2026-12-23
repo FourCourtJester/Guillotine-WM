@@ -35,7 +35,7 @@ public partial class MainWindow : FluentWindow
     // The window whose settings are shown, so a list refresh does not overwrite the user's edits.
     private IntPtr _placementWindow;
 
-    // Set while code changes the size, so the size list and the boxes do not keep updating each other.
+    // Set while code changes the size, so the size list, the badges and the boxes do not keep updating each other.
     private bool _settingSize;
 
     public MainWindow(SettingsStore store)
@@ -210,6 +210,9 @@ public partial class MainWindow : FluentWindow
             ?? windows.Where(w => _store.Settings.MatchQuality(w.Title, w.ProcessName) > 0)
                       .OrderByDescending(w => _store.Settings.MatchQuality(w.Title, w.ProcessName))
                       .FirstOrDefault();
+
+        // With nothing selected before or after, no selection event says that the list itself changed.
+        UpdateWindowControls();
     }
 
     /// <summary>Shows the placeholder and disables the window controls while no window is selected.</summary>
@@ -220,7 +223,9 @@ public partial class MainWindow : FluentWindow
         WindowControls.IsEnabled = selected;
         if (!selected)
         {
-            WindowDetails.Text = WindowList.Items.Count == 0 ? "No windows found." : "Pick a window to size and place it.";
+            WindowDetails.Text = WindowList.Items.Count == 0 ? "No windows found" : "Pick a window to size and place it";
+            WindowDetails.ToolTip = null;
+            ShowBadges();
         }
     }
 
@@ -228,18 +233,22 @@ public partial class MainWindow : FluentWindow
     private void ShowDetails(WindowInfo window)
     {
         var game = _store.Settings.FindGame(window.Title, window.ProcessName);
-        WindowDetails.Text = $"Now: client {window.Client}"
-            + (window.IsBorderless ? ", borderless" : "")
-            + (window.IsTopmost ? ", always on top" : "")
-            + (game is not null ? $" · matches \"{game.Match}\" in settings" : "");
+        var state = (window.IsBorderless ? " · borderless" : "") + (window.IsTopmost ? " · always on top" : "");
+        WindowDetails.Text = window.Client.Size.Label + state;
+        WindowDetails.ToolTip = $"Now: client {window.Client}{state}"
+            + (game is not null ? $"\nMatches \"{game.Match}\" in settings" : "");
+        ShowBadges();
     }
 
-    // ---- Size, zone, apply ----------------------------------------------------------------------
+    // ---- Size ----------------------------------------------------------------------
 
     private void OnSizeChosen(object sender, SelectionChangedEventArgs e)
     {
         if (!_settingSize && SizeChoices.SelectedItem is SizeOption option)
+        {
             ShowSize(option.Size);
+            ShowCustomSize(false);
+        }
     }
 
     private void ShowSize(PixelSize size)
@@ -272,8 +281,100 @@ public partial class MainWindow : FluentWindow
         SizeChoices.SelectedItem = SizeChoices.Items.OfType<SizeOption>()
             .FirstOrDefault(o => o.Size.Width == WidthBox.Value && o.Size.Height == HeightBox.Value);
         SizePlaceholder.Visibility = SizeChoices.SelectedItem is null ? Visibility.Visible : Visibility.Collapsed;
+        // While the boxes are open the size may be half typed, so only the badge row's text names it.
+        SizePlaceholder.Text = CustomRow.Visibility != Visibility.Visible && SizeInBoxes() is { } size
+            ? $"{size.Label} (Apply adds it to this list)"
+            : "Custom size (Apply adds it to this list)";
+        _settingSize = false;
+        MarkBadge();
+    }
+
+    private PixelSize? SizeInBoxes() =>
+        WidthBox.Value is >= 1 and var width && HeightBox.Value is >= 1 and var height
+            ? new PixelSize((int)width, (int)height)
+            : null;
+
+    // ---- Quick sizes ----------------------------------------------------------------------------
+
+    /// <summary>Shows a badge for the window's current size and one for each quick size, as many as fit beside Custom.</summary>
+    private void ShowBadges()
+    {
+        SizeBadges.Children.Clear();
+        if (BadgeRow.ActualWidth <= 0)
+            return; // not laid out yet; OnBadgeRowSizeChanged follows
+
+        // A minimised window has no size to offer.
+        var current = WindowList.SelectedItem is WindowInfo { Client: { Width: > 0, Height: > 0 } client } ? client.Size : (PixelSize?)null;
+        if (current is { } now)
+            TryAddBadge(now, $"Now {now.ShortLabel}", $"The window's current size, {now.Label}");
+        foreach (var size in SizeList.Quick(_store.Settings.UsedSizes, current))
+        {
+            if (!TryAddBadge(size, size.ShortLabel, size.Label))
+                break;
+        }
+        MarkBadge();
+    }
+
+    /// <summary>Adds a badge unless it would not fit in the row.</summary>
+    private bool TryAddBadge(PixelSize size, string text, string toolTip)
+    {
+        var badge = new RadioButton
+        {
+            Style = (Style)FindResource("SizeBadge"),
+            Tag = size,
+            Content = text,
+            ToolTip = toolTip,
+        };
+        badge.Checked += (_, _) =>
+        {
+            if (!_settingSize)
+                ShowSize(size);
+        };
+        SizeBadges.Children.Add(badge);
+
+        var unlimited = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        SizeBadges.Measure(unlimited);
+        CustomButton.Measure(unlimited);
+        if (SizeBadges.DesiredSize.Width + CustomButton.DesiredSize.Width <= BadgeRow.ActualWidth)
+            return true;
+        SizeBadges.Children.Remove(badge);
+        return false;
+    }
+
+    /// <summary>Highlights the badge of the size Apply will use, if it has one.</summary>
+    private void MarkBadge()
+    {
+        var size = SizeInBoxes();
+        _settingSize = true;
+        foreach (var badge in SizeBadges.Children.OfType<RadioButton>())
+            badge.IsChecked = badge.Tag is PixelSize badgeSize && badgeSize == size;
         _settingSize = false;
     }
+
+    private void OnBadgeRowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged)
+            ShowBadges();
+    }
+
+    private void OnCustomClicked(object sender, RoutedEventArgs e)
+    {
+        ShowCustomSize(true);
+        WidthBox.Focus();
+        WidthBox.SelectAll();
+    }
+
+    private void OnCustomClosed(object sender, RoutedEventArgs e) => ShowCustomSize(false);
+
+    /// <summary>Swaps the badges for the width and height boxes, or back.</summary>
+    private void ShowCustomSize(bool custom)
+    {
+        CustomRow.Visibility = custom ? Visibility.Visible : Visibility.Hidden;
+        BadgeRow.Visibility = custom ? Visibility.Hidden : Visibility.Visible;
+        MarkSizeInList();
+    }
+
+    // ---- Apply ------------------------------------------------------------------------------------
 
     /// <summary>Counts an applied size, which adds a new one to the list. Returns an error message, or null.</summary>
     private string? RememberSize(PixelSize size)
@@ -281,6 +382,8 @@ public partial class MainWindow : FluentWindow
         var used = SizeList.Record(_store.Settings.UsedSizes, size);
         var error = _store.Save("usedSizes", JsonSerializer.SerializeToNode(used));
         ListSizes();
+        ShowBadges();
+        ShowCustomSize(false);
         return error;
     }
 
@@ -288,6 +391,7 @@ public partial class MainWindow : FluentWindow
     private void ShowPlacement(Placement placement)
     {
         ShowSize(placement.Size);
+        ShowCustomSize(false);
         BorderlessSwitch.IsChecked = placement.Borderless;
         TopmostSwitch.IsChecked = placement.Topmost;
         WorkAreaSwitch.IsChecked = placement.UseWorkArea;
@@ -298,7 +402,7 @@ public partial class MainWindow : FluentWindow
 
     private Placement? ReadPlacement()
     {
-        if (WidthBox.Value is not >= 1 || HeightBox.Value is not >= 1)
+        if (SizeInBoxes() is not { } size)
         {
             ShowStatus(InfoBarSeverity.Error, "Size needed", "Enter a width and height of at least 1 pixel.");
             return null;
@@ -308,7 +412,7 @@ public partial class MainWindow : FluentWindow
         var zone = zoneButton is not null ? Zone.Parse((string)zoneButton.Tag) : Zone.Center;
 
         return new Placement(
-            new PixelSize((int)WidthBox.Value.Value, (int)HeightBox.Value.Value),
+            size,
             zone,
             BorderlessSwitch.IsChecked == true,
             TopmostSwitch.IsChecked == true,

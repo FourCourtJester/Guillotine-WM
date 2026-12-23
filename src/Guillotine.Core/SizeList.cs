@@ -3,7 +3,7 @@ namespace Guillotine.Core;
 /// <summary>A size offered in the size list, and the heading it is listed under.</summary>
 public sealed record SizeOption(PixelSize Size, string Group)
 {
-    public string Label => $"{Size.Width} × {Size.Height}";
+    public string Label => Size.Label;
 
     /// <summary>The label, because screen readers read out an item's text.</summary>
     public override string ToString() => Label;
@@ -41,6 +41,21 @@ public static class SizeList
             .. Standard.Where(s => !used.ContainsKey(s)).Select(s => new SizeOption(s, StandardGroup)),
         ];
     }
+
+    /// <summary>Sizes offered as badges while the user has applied fewer than that.</summary>
+    private static readonly PixelSize[] Popular = [new(1920, 1080), new(2560, 1440), new(3840, 1440)];
+
+    /// <summary>How many sizes to offer as badges, next to the window's current one.</summary>
+    public const int QuickCount = 3;
+
+    /// <summary>The sizes to offer as badges: the most used ones, topped up with popular ones, without the window's current size.</summary>
+    public static IReadOnlyList<PixelSize> Quick(IReadOnlyDictionary<string, int> usedSizes, PixelSize? current) =>
+        Build(usedSizes).Where(o => o.Group == UsedGroup).Select(o => o.Size)
+            .Concat(Popular)
+            .Distinct()
+            .Where(s => s != current)
+            .Take(QuickCount)
+            .ToList();
 
     /// <summary>The counts with one more use of <paramref name="size"/>.</summary>
     public static Dictionary<string, int> Record(IReadOnlyDictionary<string, int> usedSizes, PixelSize size)

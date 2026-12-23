@@ -30,6 +30,17 @@ public readonly record struct PixelSize(int Width, int Height)
         return true;
     }
 
+    /// <summary>The size for people to read, "2560 × 1440".</summary>
+    public string Label => $"{Width} × {Height}";
+
+    /// <summary>The everyday name of a common 16:9 size, such as "1440p"; otherwise the label.</summary>
+    public string ShortLabel => (Width, Height) switch
+    {
+        (1280, 720) or (1600, 900) or (1920, 1080) or (2560, 1440) => $"{Height}p",
+        (3840, 2160) => "4K",
+        _ => Label,
+    };
+
     public override string ToString() => $"{Width}x{Height}";
 }
 

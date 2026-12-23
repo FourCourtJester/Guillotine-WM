@@ -56,4 +56,31 @@ public class SizeListTests
 
         Assert.Equal(new Dictionary<string, int> { ["800x600"] = 6 }, used);
     }
+
+    [Fact]
+    public void Quick_sizes_are_the_most_used_ones()
+    {
+        var used = new Dictionary<string, int> { ["2494x1403"] = 1, ["800x600"] = 2, ["2560x1440"] = 9, ["1920x1080"] = 5 };
+
+        Assert.Equal(["2560x1440", "1920x1080", "800x600"], SizeList.Quick(used, null).Select(s => s.ToString()));
+    }
+
+    [Fact]
+    public void Quick_sizes_leave_out_the_current_size_and_are_topped_up_with_popular_ones()
+    {
+        var used = new Dictionary<string, int> { ["2560x1440"] = 9, ["800x600"] = 2 };
+
+        Assert.Equal(["800x600", "1920x1080", "3840x1440"],
+            SizeList.Quick(used, new PixelSize(2560, 1440)).Select(s => s.ToString()));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, "1080p")]
+    [InlineData(2560, 1440, "1440p")]
+    [InlineData(3840, 2160, "4K")]
+    [InlineData(3440, 1440, "3440 × 1440")]
+    [InlineData(2494, 1403, "2494 × 1403")]
+    [InlineData(16, 9, "16 × 9")]
+    public void Short_label_names_only_well_known_sizes(int width, int height, string label) =>
+        Assert.Equal(label, new PixelSize(width, height).ShortLabel);
 }

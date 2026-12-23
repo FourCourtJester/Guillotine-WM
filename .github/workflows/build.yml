@@ -281,6 +281,25 @@ jobs:
               $sizes = Get-Sizes 'sizes-before'; Write-Host "sizes: $($sizes -join ', ')"
               if ($sizes.Count -ne 12 -or $sizes[0] -ne '2494x1403' -or $sizes[1] -ne '640x480') { throw 'the size list is wrong' }
 
+              # Badges for quick sizes; Custom swaps them for the width and height boxes, and back.
+              function Test-Shown($property, $value) {
+                $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                  (New-Object System.Windows.Automation.PropertyCondition($property, $value)))
+                $null -ne $found -and -not $found.Current.IsOffscreen
+              }
+              function Invoke-Button($name) {
+                (Find-Control $ae::NameProperty $name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 500
+              }
+              $mostUsed = "2494 $([char]0xD7) 1403"
+              if (-not (Test-Shown $ae::NameProperty $mostUsed)) { throw 'the most used size has no badge' }
+              if (Test-Shown $ae::AutomationIdProperty 'WidthBox') { throw 'the width box shows before Custom is clicked' }
+              Invoke-Button 'Custom'
+              Save-Screenshot "$flavour-custom"
+              if (-not (Test-Shown $ae::AutomationIdProperty 'WidthBox')) { throw 'Custom did not show the width box' }
+              Invoke-Button 'Back to the quick sizes'
+              if (Test-Shown $ae::AutomationIdProperty 'WidthBox') { throw 'the width box is still shown' }
+
               (Find-Control $ae::NameProperty 'Apply').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
               Start-Sleep -Seconds 2
               $sizes = Get-Sizes 'sizes-after'; Write-Host "sizes after Apply: $($sizes -join ', ')"
